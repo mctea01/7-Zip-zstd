@@ -31,7 +31,7 @@ MY_ML = armasm -WX
 !ELSEIF "$(PLATFORM)" == "arm64"
 MY_ML = armasm
 !ELSE
-MY_ML = ml -WX
+MY_ML = ml -WX /safeseh
 # -DABI_CDECL
 !ENDIF
 
