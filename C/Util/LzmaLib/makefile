@@ -32,7 +32,7 @@ OBJS = \
 !include "../../../CPP/Build.mak"
 
 $(SLIBPATH): $O $(OBJS)
-	lib -out:$(SLIBPATH) $(OBJS) $(LIBS)
+	$(AR) -out:$(SLIBPATH) $(OBJS) $(LIBS)
 
 
 MAK_SINGLE_FILE = 1
