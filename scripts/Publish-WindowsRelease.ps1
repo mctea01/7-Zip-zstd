@@ -35,8 +35,8 @@ if (!$IsWindows) { throw 'Run this script on Windows with the YubiKey connected.
 if ($ReplaceAssets -and !$Upload) { throw '-ReplaceAssets requires -Upload.' }
 if ($SigningScript) {
     $scriptFile = Get-Item -LiteralPath $SigningScript
-    if ($scriptFile -isnot [IO.FileInfo] -or $scriptFile.Extension -ne '.ps1') {
-        throw '-SigningScript must point to a PowerShell .ps1 file.'
+    if ($scriptFile -isnot [IO.FileInfo] -or $scriptFile.Extension -notin '.ps1', '.cmd') {
+        throw '-SigningScript must point to a .ps1 or .cmd file.'
     }
     $SigningScript = $scriptFile.FullName
     $powerShell = Join-Path $PSHOME 'pwsh.exe'
@@ -67,7 +67,26 @@ function Invoke-Checked {
 function Sign-File {
     param([string]$Path)
 
-    if ($SigningScript) {
+    if ($SigningScript -and $scriptFile.Extension -eq '.cmd') {
+        $startInfo = [Diagnostics.ProcessStartInfo]::new()
+        $startInfo.FileName = Join-Path ([Environment]::SystemDirectory) 'cmd.exe'
+        $startInfo.UseShellExecute = $false
+        # Expand paths once in cmd with delayed expansion disabled.
+        $startInfo.Arguments = '/d /v:off /s /c ""%Z7_SIGN_SCRIPT%" "%Z7_SIGN_FILE%""'
+        $startInfo.Environment['Z7_SIGN_SCRIPT'] = $SigningScript
+        $startInfo.Environment['Z7_SIGN_FILE'] = $Path
+        $process = [Diagnostics.Process]::Start($startInfo)
+        try {
+            $process.WaitForExit()
+            if ($process.ExitCode -ne 0) {
+                throw "$SigningScript failed with exit code $($process.ExitCode) while signing $Path."
+            }
+        }
+        finally {
+            $process.Dispose()
+        }
+    }
+    elseif ($SigningScript) {
         Invoke-Checked $powerShell @('-NoProfile', '-File', $SigningScript, '-Path', $Path)
     }
     else {

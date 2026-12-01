@@ -39,11 +39,11 @@ Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
 
 ## 使用自訂簽章腳本
 
-將 `-Thumbprint` 換成 `-SigningScript`，指定本機的 PowerShell 腳本。
+將 `-Thumbprint` 換成 `-SigningScript`，指定本機的 `.cmd` 或 `.ps1` 腳本。
 
 ```powershell
 .\scripts\Publish-WindowsRelease.ps1 -RunId 123456789 -Tag $tag `
-    -SigningScript 'C:\Signing\Sign-File.ps1' -Upload
+    -SigningScript 'C:\Signing\Sign-File.cmd' -Upload
 ```
 
-主腳本會對每個待簽檔案呼叫一次自訂腳本，傳入 `-Path` 與檔案的完整路徑。自訂腳本應直接修改該檔案，寫入有時間戳的 Authenticode 簽章。簽署失敗時請用 `throw` 或非零結束碼回報；若呼叫外部工具，請檢查其結束碼。主腳本仍會用 SignTool 驗證每個檔案的簽章和時間戳，任一步失敗就會中止封裝或上傳。自訂模式由你的腳本選擇憑證、簽章工具和時間戳伺服器，因此請將工具所需的設定放在自訂腳本中。
+主腳本會對每個待簽檔案呼叫一次自訂腳本。`.cmd` 會收到完整路徑作為第一個參數，請以 `"%~1"` 引用；`.ps1` 則透過 `-Path` 取得完整路徑。自訂腳本應直接修改該檔案，寫入有時間戳的 Authenticode 簽章。簽署失敗時請傳回非零結束碼，或在 PowerShell 中使用 `throw`；若呼叫外部工具，請檢查其結束碼。主腳本仍會用 SignTool 驗證每個檔案的簽章和時間戳，任一步失敗就會中止封裝或上傳。自訂模式由你的腳本選擇憑證、簽章工具和時間戳伺服器，因此請將工具所需的設定放在自訂腳本中。
