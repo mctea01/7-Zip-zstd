@@ -1,5 +1,5 @@
 #Requires -Version 7.3
-[CmdletBinding()]
+[CmdletBinding(DefaultParameterSetName = 'SignTool')]
 param(
     [Parameter(Mandatory)]
     [ValidatePattern('^[0-9]+$')]
@@ -9,12 +9,17 @@ param(
     [ValidateNotNullOrEmpty()]
     [string]$Tag,
 
-    [Parameter(Mandatory)]
+    [Parameter(Mandatory, ParameterSetName = 'SignTool')]
     [ValidatePattern('^[0-9a-fA-F]{40}$')]
     [string]$Thumbprint,
 
+    [Parameter(Mandatory, ParameterSetName = 'Custom')]
+    [ValidateNotNullOrEmpty()]
+    [string]$SigningScript,
+
     [string]$SignTool = 'signtool.exe',
     [string]$SevenZip = "${env:ProgramFiles}\7-Zip\7z.exe",
+    [Parameter(ParameterSetName = 'SignTool')]
     [uri]$TimestampUrl = 'http://timestamp.digicert.com',
     [string]$OutputPath = "windows-release-$RunId",
     [switch]$Upload,
@@ -28,7 +33,17 @@ $PSNativeCommandUseErrorActionPreference = $false
 
 if (!$IsWindows) { throw 'Run this script on Windows with the YubiKey connected.' }
 if ($ReplaceAssets -and !$Upload) { throw '-ReplaceAssets requires -Upload.' }
-if ($TimestampUrl.Scheme -notin 'https', 'http') { throw 'Use an HTTP(S) timestamp URL.' }
+if ($SigningScript) {
+    $scriptFile = Get-Item -LiteralPath $SigningScript
+    if ($scriptFile -isnot [IO.FileInfo] -or $scriptFile.Extension -ne '.ps1') {
+        throw '-SigningScript must point to a PowerShell .ps1 file.'
+    }
+    $SigningScript = $scriptFile.FullName
+    $powerShell = Join-Path $PSHOME 'pwsh.exe'
+}
+elseif ($TimestampUrl.Scheme -notin 'https', 'http') {
+    throw 'Use an HTTP(S) timestamp URL.'
+}
 
 $repo = 'mctea01/7-Zip-zstd'
 $root = Split-Path -Parent $PSScriptRoot
@@ -52,10 +67,15 @@ function Invoke-Checked {
 function Sign-File {
     param([string]$Path)
 
-    Invoke-Checked $SignTool @(
-        'sign', '/s', 'My', '/sha1', $Thumbprint, '/fd', 'SHA256',
-        '/tr', $TimestampUrl.AbsoluteUri, '/td', 'SHA256', $Path
-    )
+    if ($SigningScript) {
+        Invoke-Checked $powerShell @('-NoProfile', '-File', $SigningScript, '-Path', $Path)
+    }
+    else {
+        Invoke-Checked $SignTool @(
+            'sign', '/s', 'My', '/sha1', $Thumbprint, '/fd', 'SHA256',
+            '/tr', $TimestampUrl.AbsoluteUri, '/td', 'SHA256', $Path
+        )
+    }
     Invoke-Checked $SignTool @('verify', '/pa', '/tw', $Path)
 }
 
@@ -84,8 +104,10 @@ if ($commit -ne $run.head_sha -or $commit -ne $localCommit) {
     throw 'The remote tag, Actions run and local checkout must point to the same commit.'
 }
 
-$cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$Thumbprint"
-if (!$cert.HasPrivateKey) { throw 'The selected code signing certificate has no accessible private key.' }
+if (!$SigningScript) {
+    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$Thumbprint"
+    if (!$cert.HasPrivateKey) { throw 'The selected code signing certificate has no accessible private key.' }
+}
 
 $targets = 'x86', 'x86-ndm', 'x64', 'x64-ndm', 'arm64', 'arm64-ndm'
 $installerFiles = @(
