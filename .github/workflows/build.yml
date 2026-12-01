@@ -138,6 +138,7 @@ jobs:
   windows:
 
     strategy:
+      fail-fast: false
       matrix:
         arch: [ x64, x86, arm64 ]
         darkmode: [darkmode, '']
@@ -162,6 +163,28 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
+
+      - name: Install LLVM 22.1.8
+        shell: pwsh
+        run: |
+          if ("${{ matrix.arch }}" -eq "arm64") {
+            $asset = "LLVM-22.1.8-woa64.exe"
+            $sha256 = "76f44ef1ba6eeb5a65904e9500f042f588fade49952778ce48f0374daa934396"
+          } else {
+            $asset = "LLVM-22.1.8-win64.exe"
+            $sha256 = "16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c"
+          }
+          $installer = Join-Path $env:RUNNER_TEMP $asset
+          $llvm = Join-Path $env:RUNNER_TEMP "llvm-22.1.8"
+          Invoke-WebRequest "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/$asset" -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne $sha256) {
+            throw "LLVM installer SHA-256 mismatch"
+          }
+          $process = Start-Process $installer -ArgumentList "/S", "/D=$llvm" -Wait -PassThru
+          if ($process.ExitCode -ne 0) {
+            throw "LLVM installer failed with exit code $($process.ExitCode)"
+          }
+          "LLVM_BIN=$llvm\bin" >> $env:GITHUB_ENV
 
       - name: Find vcvarsall path
         # init Developer Command Prompt at compile phase:
@@ -198,7 +221,7 @@ jobs:
             call "%VCVARSALL_PATH%" ${{ matrix.arch }} -vcvars_ver=14.4
           )
           if errorlevel 1 exit /b 1
-          set "PATH=%ProgramFiles%\LLVM\bin;%PATH%"
+          set "PATH=%LLVM_BIN%;%PATH%"
           clang-cl --version || exit /b 1
           lld-link --version || exit /b 1
           where llvm-lib || exit /b 1
