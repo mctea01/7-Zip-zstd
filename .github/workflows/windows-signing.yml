@@ -1,0 +1,24 @@
+name: Windows release signing files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a release tag
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            echo "::error::Dispatch this workflow with a release tag as its ref."
+            exit 1
+          fi
+
+  build-unsigned:
+    needs: check-tag
+    uses: ./.github/workflows/build.yml
+    with:
+      windows_signing: true

@@ -1,10 +1,19 @@
 
 name: Build binaries
-on: [workflow_dispatch, push, pull_request]
+on:
+  workflow_dispatch:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      windows_signing:
+        type: boolean
+        default: false
 
 jobs:
 
   linux:
+    if: ${{ !inputs.windows_signing }}
 
     strategy:
       matrix:
@@ -53,6 +62,7 @@ jobs:
         name: linux-clang-${{ matrix.arch }}
 
   macos:
+    if: ${{ !inputs.windows_signing }}
     name: macos (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -265,12 +275,23 @@ jobs:
           tclsh tests\7z-test.tcl -verbose tsem
 
       - name: Upload a Build Artifact
+        if: ${{ !inputs.windows_signing }}
         uses: actions/upload-artifact@v6
         with:
           path: ${{ github.workspace }}\build\**\*
           name: binary-${{ matrix.arch }}-${{ matrix.darkmode }}
 
+      - name: Upload unsigned files for local signing
+        if: ${{ inputs.windows_signing }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-unsigned-bin-${{ matrix.arch }}${{ matrix.darkmode == '' && '-ndm' || '' }}
+          path: build/bin-${{ matrix.arch }}${{ matrix.darkmode == '' && '-ndm' || '' }}/*
+          if-no-files-found: error
+          retention-days: 14
+
   do-release:
+    if: ${{ !inputs.windows_signing }}
     runs-on: windows-latest
     needs: windows
     steps:
