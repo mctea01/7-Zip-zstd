@@ -58,7 +58,7 @@ IF %BUILD_EXTR% GEQ 1 (
   del /s /q %ROOT%\Bundles\SFXSetup\%PLATFORM% > NUL:
   call :build Bundles\SFXSetup          7zS.sfx                            || (IF %STOP_ON_ERROR% NEQ 0 goto ende)
   set MY_DYNAMIC_LINK=1
-  set LFLAGS=%LFLAGS% /LTCG /NODEFAULTLIB:libucrt.lib ucrt.lib
+  set LFLAGS=%LFLAGS% /NODEFAULTLIB:libucrt.lib ucrt.lib
   del /s /q %ROOT%\Bundles\SFXSetup\%PLATFORM% > NUL:
   call :build Bundles\SFXSetup          7zS.sfx            7zSD.sfx        || (IF %STOP_ON_ERROR% NEQ 0 goto ende)
   set "MY_DYNAMIC_LINK="

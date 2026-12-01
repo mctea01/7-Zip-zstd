@@ -163,11 +163,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v3 # nosonar
-        with:
-          msbuild-architecture: ${{ matrix.arch }}
-
       - name: Find vcvarsall path
         # init Developer Command Prompt at compile phase:
         shell: cmd
@@ -202,6 +197,12 @@ jobs:
             echo [INFO] ARM64 target detected. Forcing Visual Studio 2022 toolset workaround...
             call "%VCVARSALL_PATH%" ${{ matrix.arch }} -vcvars_ver=14.4
           )
+          if errorlevel 1 exit /b 1
+          set "PATH=%ProgramFiles%\LLVM\bin;%PATH%"
+          clang-cl --version || exit /b 1
+          lld-link --version || exit /b 1
+          where llvm-lib || exit /b 1
+          where llvm-rc || exit /b 1
           set WDIR=%cd%
           set PLATFORM=${{matrix.platform}}
           set SUBSYS=${{matrix.subsys}}
@@ -225,7 +226,7 @@ jobs:
 
           @echo off
 
-          call CPP\build-it.cmd -no-init
+          call CPP\build-it.cmd -no-init -all
           IF %errorlevel% NEQ 0 EXIT 1
 
           REM Will be by the do-release action
